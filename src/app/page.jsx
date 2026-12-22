@@ -1,565 +1,414 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { MotionConfig, motion } from "framer-motion";
 import { FloatingNav } from "./components/navigation/FloatingNav";
-import { ImageConfigContext } from "next/dist/shared/lib/image-config-context.shared-runtime";
 
-// ── Shared scroll-reveal variants ──
-const fadeUp = {
-  initial: { opacity: 0, y: 28 },
+const EASE = [0.22, 1, 0.36, 1];
+
+// Rise and fade in once, as the content scrolls into view.
+const reveal = (delay = 0, y = 32) => ({
+  initial: { opacity: 0, y },
   whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true, margin: "-80px" },
-  transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] },
-};
+  viewport: { once: true, amount: 0.2 },
+  transition: { duration: 0.7, ease: EASE, delay },
+});
 
-const staggerContainer = {
-  initial: {},
-  whileInView: {},
-  viewport: { once: true, margin: "-80px" },
-};
+const STEPS = [
+  {
+    title: ["One bill", "for four"],
+    text: "Snap the receipt and the items and prices fill in for you.",
+    image: "/landing/step-scan.webp",
+    alt: "SplitPals listing five items read from a receipt, ready to assign",
+  },
+  {
+    title: ["Tick who", "had what"],
+    text: "The pork set was for everyone, so it splits four ways.",
+    image: "/landing/step-pick.webp",
+    alt: "SplitPals with four friends ticked for one shared item",
+  },
+  {
+    title: ["Everyone gets", "their own share"],
+    text: "Share one receipt per friend, or send the whole bill to the group chat.",
+    image: "/landing/step-share.webp",
+    alt: "SplitPals receipt showing the items and total for each friend",
+  },
+  {
+    title: ["It stays until", "it’s settled"],
+    text: "Mark friends as they pay. Unpaid bills keep their spot on your list.",
+    image: "/landing/step-settle.webp",
+    alt: "SplitPals list of unpaid bills with the total still owed",
+  },
+];
 
-function stagger(i, base = 0.08) {
-  return {
-    initial: { opacity: 0, y: 20 },
-    whileInView: { opacity: 1, y: 0 },
-    viewport: { once: true, margin: "-60px" },
-    transition: { duration: 0.5, ease: "easeOut", delay: i * base },
-  };
+const REASONS = [
+  ["Guards your share", "You pay for what you had, and nothing else."],
+  ["Never leaves", "Unpaid bills stay on your list until everyone settles."],
+  ["Keeps the peace", "A clean receipt does the asking, so you don’t have to."],
+];
+
+const QUESTIONS = [
+  ["Do my friends need the app?", "No. Their share is sent as an image, so any group chat works."],
+  ["Does SplitPals collect the money?", "No. Friends pay you the usual way, then you mark them as paid."],
+  ["Can we split one item?", "Yes. Tap the item, choose who shared it, and the cost splits evenly."],
+  ["Does scanning always get it right?", "Not always. Check the items before saving and fix any mistakes."],
+  ["Do I have to install anything?", "No. Add it to your home screen only if you want to."],
+  ["Who can see my bills?", "Only you, unless you choose to share them."],
+];
+
+// Paw prints between steps, measured from the middle of the row.
+const TRAIL = [
+  [66, 510],
+  [8, 556],
+  [-14, 602],
+  [-72, 648],
+];
+
+const paw = (i) => ({
+  initial: { opacity: 0 },
+  whileInView: { opacity: 1 },
+  viewport: { once: true },
+  transition: { duration: 0.3, ease: EASE, delay: 0.2 + i * 0.18 },
+});
+
+function Step({ step, index }) {
+  const flipped = index % 2 === 1;
+  return (
+    <li className="relative md:grid md:h-[420px] md:grid-cols-2 md:items-center lg:h-[500px] xl:h-[560px]">
+      <motion.div
+        {...reveal()}
+        className={flipped ? "md:order-2 md:pl-10" : undefined}
+      >
+        <h3 className="font-display text-5xl leading-none font-extrabold text-dark lg:text-6xl xl:text-7xl">
+          {step.title[0]}
+          <span className="block text-orange-border">{step.title[1]}</span>
+        </h3>
+        <p className="mt-2 max-w-[290px] text-balance font-medium text-dark md:mt-4 lg:max-w-[360px] lg:text-xl lg:leading-[30px]">
+          {step.text}
+        </p>
+      </motion.div>
+
+      <div
+        className={`relative mt-6 w-[248px] md:mt-0 md:w-[290px] md:justify-self-center lg:w-[350px] xl:w-[400px] ${
+          flipped ? "" : "ml-auto md:ml-0"
+        }`}
+      >
+        {index === 0 && (
+          <motion.div
+            {...reveal(0.25)}
+            className="absolute top-[19%] right-[73%] w-[68%] md:right-[90%] md:w-[55%] lg:w-[70%]"
+          >
+            <Image
+              src="/landing/receipt.webp"
+              alt="Paper receipt from a Korean grill, total 2,366 pesos"
+              width={560}
+              height={640}
+              sizes="(min-width: 1024px) 280px, 170px"
+              className="h-auto w-full"
+            />
+          </motion.div>
+        )}
+        {index > 0 && (
+          <div
+            aria-hidden="true"
+            className={`absolute top-[30%] flex flex-col gap-9 md:hidden ${
+              flipped ? "left-full ml-6" : "right-full mr-6"
+            }`}
+          >
+            {[0, 1, 2, 3].map((i) => (
+              <motion.img
+                key={i}
+                src="/landing/paw.png"
+                alt=""
+                {...paw(i)}
+                className={`w-9 max-w-none rotate-180 [image-rendering:pixelated] ${i % 2 ? "translate-x-8" : ""}`}
+              />
+            ))}
+          </div>
+        )}
+        <motion.div {...reveal(0.1, 72)} className="relative">
+          <Image
+            src={step.image}
+            alt={step.alt}
+            width={800}
+            height={1518}
+            sizes="(min-width: 1280px) 400px, (min-width: 768px) 350px, 248px"
+            className="h-auto w-full"
+          />
+        </motion.div>
+      </div>
+
+      {index < STEPS.length - 1 && (
+        <div aria-hidden="true" className="absolute inset-0 hidden xl:block">
+          {TRAIL.map(([x, y], i) => (
+            <motion.img
+              key={y}
+              src="/landing/paw.png"
+              alt=""
+              {...paw(i)}
+              className="absolute w-13 [image-rendering:pixelated]"
+              style={{
+                left: `calc(50% + ${(flipped ? -x : x) - 26}px)`,
+                top: `${(y / 560) * 100}%`,
+                rotate: flipped ? 130 : -130,
+              }}
+            />
+          ))}
+        </div>
+      )}
+    </li>
+  );
 }
 
 export default function LandingPage() {
-  const [scrolled, setScrolled] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    function handleScroll() {
-      setScrolled(window.scrollY > 80);
-    }
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  const [copied, setCopied] = useState(false);
-
-  function handleCopyGcash() {
-    navigator.clipboard.writeText("09943304495"); // replace with your real GCash number
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
-
-  const [gcashOpen, setGcashOpen] = useState(false);
-
-  const [activeStep, setActiveStep] = useState(0);
-
-  const howSteps = [
-    {
-      num: 1,
-      shortTitle: "Track",
-      title: "Track orders",
-      desc: "Add what everyone ordered, one item at a time, per person.",
-      mockup: (
-        <div className="bg-white rounded-2xl p-3 shadow-[0_4px_16px_rgba(0,0,0,0.08)] w-full">
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-[10px] font-semibold text-dark">
-              🍔 McDonald's · You
-            </p>
-            <span className="text-[7px] font-bold bg-orange-tint text-orange px-1.5 py-0.5 rounded-full">
-              DEMO
-            </span>
-          </div>
-          <div className="flex flex-col gap-1">
-            <div className="flex justify-between items-center bg-dark/2 rounded-lg px-2 py-1.5">
-              <span className="text-[9px] text-dark">McSpicy Burger</span>
-              <span className="text-[9px] font-bold text-orange">₱169</span>
-            </div>
-            <div className="flex justify-between items-center bg-dark/2 rounded-lg px-2 py-1.5">
-              <span className="text-[9px] text-dark">Large Fries</span>
-              <span className="text-[9px] font-bold text-orange">₱89</span>
-            </div>
-          </div>
-          <button className="w-full mt-2 border border-dashed border-orange/40 rounded-lg py-1.5 text-[9px] font-bold text-orange bg-orange-tint/50">
-            + Add item
-          </button>
-        </div>
-      ),
-    },
-    {
-      num: 2,
-      shortTitle: "Split",
-      title: "Split the bill",
-      desc: "SplitPals calculates everyone's exact share, instantly.",
-      mockup: (
-        <div className="bg-white rounded-2xl p-3 shadow-[0_4px_16px_rgba(0,0,0,0.08)] w-full flex flex-col gap-1.5">
-          <div className="flex items-center justify-between bg-dark/2 rounded-lg px-2.5 py-2">
-            <div className="text-left">
-              <p className="text-[9px] font-bold text-dark">You</p>
-              <p className="text-[8px] text-dark/45">McSpicy + Fries</p>
-            </div>
-            <p className="text-[10px] font-extrabold text-orange">₱258</p>
-          </div>
-          <div className="flex items-center justify-between bg-dark/2 rounded-lg px-2.5 py-2">
-            <div className="text-left">
-              <p className="text-[9px] font-bold text-dark">Marco</p>
-              <p className="text-[8px] text-dark/45">Big Mac Meal</p>
-            </div>
-            <p className="text-[10px] font-extrabold text-orange">₱215</p>
-          </div>
-          <div className="flex justify-between items-center pt-1.5 border-t border-dashed border-dark/10">
-            <p className="text-[8px] font-bold text-dark/40 uppercase">
-              Grand total
-            </p>
-            <p className="text-[11px] font-extrabold text-dark">₱473</p>
-          </div>
-        </div>
-      ),
-    },
-    {
-      num: 3,
-      shortTitle: "Share",
-      title: "Share the receipt",
-      desc: "Send each friend their share, or the whole receipt to the group chat.",
-      mockup: (
-        <div className="bg-white rounded-2xl p-3 shadow-[0_4px_16px_rgba(0,0,0,0.08)] w-full font-receipt">
-          <div className="text-center mb-1.5 pb-1.5 border-b border-dashed border-dark/15">
-            <p className="text-[9px] font-bold text-orange uppercase tracking-[2px]">
-              SplitPals
-            </p>
-          </div>
-          <p className="text-center text-[9px] font-bold mb-1">Marco</p>
-          <div className="flex justify-between text-[8px] mb-0.5">
-            <span>Big Mac Meal</span>
-            <span className="font-bold">₱215.00</span>
-          </div>
-          <div className="flex justify-between items-center pt-1">
-            <span className="text-[7px] text-dark/45 uppercase">Total</span>
-            <span className="text-[10px] font-bold text-orange">₱215.00</span>
-          </div>
-          <button className="w-full mt-2 border border-orange/40 rounded-lg py-1.5 text-[8px] font-bold text-orange">
-            Share to Marco
-          </button>
-        </div>
-      ),
-    },
-  ];
-
   return (
-    <div className="font-body min-h-screen bg-orange-pale overflow-x-hidden">
-      <FloatingNav
-        scrolled={scrolled}
-        menuOpen={menuOpen}
-        setMenuOpen={setMenuOpen}
-      />
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-dvh overflow-x-clip bg-backgroud font-body text-dark">
+        <FloatingNav />
 
-      <div className="h-20" />
-
-      <section className="relative px-6 md:px-8 pt-10 pb-24 md:pt-16 md:pb-32">
-        <div
-          className="absolute -top-45 left-1/2 -translate-x-1/2 w-275 h-175 pointer-events-none"
-          style={{
-            background:
-              "radial-gradient(ellipse at center, rgba(251,146,60,0.32) 0%, rgba(253,186,116,0.16) 45%, transparent 70%)",
-          }}
-        />
-
-        <div className="max-w-3xl mx-auto text-center relative z-10">
-          <motion.h1
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
-            className="font-display text-4xl md:text-6xl font-extrabold leading-[1.08] tracking-tight text-dark mb-4"
+        <div>
+          <section
+            id="top"
+            tabIndex={-1}
+            className="pixels-hero overflow-hidden px-5 pt-23 pb-6 text-center outline-none md:pt-27 md:pb-7"
           >
-            Your friendly way to{" "}
-            <span className="text-orange">split the bill.</span>
-          </motion.h1>
-
-          <motion.p
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.24 }}
-            className="text-base md:text-lg text-dark/55 max-w-lg mx-auto mb-9 leading-relaxed"
-          >
-            Track who ordered what, split it fairly, and send everyone their
-            share in just a few taps. Built for circle of friends who are always
-            out and about. No more 'sino may utang sa akin?'.
-          </motion.p>
-
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.3 }}
-            className="flex flex-col items-center gap-3"
-          >
-            <Link
-              href="/launch"
-              className="gradient-button text-white font-bold text-base px-8 py-4 rounded-2xl shadow-[0_10px_28px_rgba(249,115,22,0.35)] inline-flex items-center gap-2 transition-transform hover:-translate-y-0.5 active:scale-95"
-            >
-              Try SplitPals free
-            </Link>
-            <p className="text-xs font-semibold text-dark/40">
-              No install. Just open it and look around.
-            </p>
-          </motion.div>
-        </div>
-
-        {/* Phone mockup + corgi introduction */}
-        <motion.div
-          initial={{ opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          className="relative max-w-xl mx-auto mt-16 md:mt-20"
-        >
-          <motion.div
-            key={"ui-mockup"}
-            initial={{ opacity: 0, y: 40 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="relative w-full max-w-300 aspect-10/12"
-          >
-            <Image src={"/marketing/hero.png"} priority fill alt="ui mockup" />
             <motion.div
-              initial={{ opacity: 0, scale: 0.85 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.5, delay: 1, ease: "backOut" }}
-              className="absolute bottom-34 right-18 z-40 md:bottom-49 md:right-25 bg-white px-3.5 py-2 rounded-2xl rounded-bl-sm shadow-[0_8px_24px_rgba(0,0,0,0.1)]"
+              initial={{ y: 24 }}
+              animate={{ y: 0 }}
+              transition={{ duration: 0.7, ease: EASE }}
             >
-              <p className="text-xs font-bold text-dark max-w-22 md:max-w-40">
-                Hi! I'm your <span className="text-orange">splitting pal</span>{" "}
-                🐾
+              <h1 className="font-display text-[44px] leading-none font-extrabold md:text-7xl lg:text-8xl lg:leading-[92px]">
+                Split the bill
+                <span className="block text-orange-border">
+                  Keep the friends
+                </span>
+              </h1>
+              <p className="mx-auto mt-4 max-w-[270px] text-balance font-medium md:max-w-none md:text-xl md:leading-[30px]">
+                Scan it, tick who had what, and send everyone their exact share.
               </p>
-            </motion.div>
-          </motion.div>
-        </motion.div>
-      </section>
-
-      <section className="px-6 md:px-8 py-20 md:py-28">
-        <div
-          className="max-w-5xl mx-auto rounded-[40px] p-6 md:p-10 relative overflow-hidden"
-          style={{ background: "linear-gradient(160deg, #F97316, #EA6C10)" }}
-        >
-          <motion.div {...fadeUp} className="text-center mb-12 relative z-10">
-            <p className="text-white/70 font-extrabold text-xs uppercase tracking-[0.15em] mb-3">
-              Why SplitPals
-            </p>
-            <h2 className="font-display text-3xl md:text-4xl font-extrabold text-white mb-4">
-              Built different, on purpose.
-            </h2>
-            <p className="text-white/80 text-base md:text-lg max-w-md mx-auto leading-relaxed">
-              No app store, no clutter, no awkward "pa-utang muna" moments. Just
-              a clean way to settle the bill.
-            </p>
-          </motion.div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 relative z-10">
-            {/* Large cell — mockup on top, description below, no heading */}
-            <motion.div
-              {...stagger(0)}
-              className="bg-white rounded-3xl p-7 md:p-8 shadow-[0_12px_32px_rgba(0,0,0,0.15)] hover:-translate-y-1.5 transition-all duration-300 md:row-span-2 flex flex-col"
-            >
-              {/* Phone mockup, cropped/faded at the midpoint */}
-              <div className="relative aspect-square -translate-x-6  transform rotate-5 w-full">
-                <Image
-                  src={"/marketing/detailpage.png"}
-                  fill
-                  priority
-                  alt="ui mock up"
-                />
-              </div>
-
-              <p className="font-display text-4xl font-extrabold text-orange mb-3 leading-none text-start">
-                Feels real.
-              </p>
-              <h3 className="font-display text-lg font-bold text-dark mb-2 text-start">
-                A receipt, not a screenshot.
-              </h3>
-              <p className="text-sm text-dark/55 leading-relaxed text-start max-w-xs">
-                Every split prints out like an actual thermal receipt —
-                itemized, clear, and easy to screenshot to the group chat.
-              </p>
-            </motion.div>
-
-            {/* Small cell — No download needed */}
-            <motion.div
-              {...stagger(1)}
-              className="bg-white rounded-3xl p-7 shadow-[0_12px_32px_rgba(0,0,0,0.15)] hover:-translate-y-1.5 transition-all duration-300"
-            >
-              <p className="font-display text-4xl font-extrabold text-orange mb-3 leading-none">
-                No install.
-              </p>
-              <h3 className="font-display text-lg font-bold text-dark mb-2">
-                Just open it.
-              </h3>
-              <p className="text-sm text-dark/55 leading-relaxed">
-                SplitPals runs straight from your browser. Add it to your home
-                screen if you like, but it's never required.
-              </p>
-            </motion.div>
-
-            {/* Small cell — Made for Pinoy friend groups */}
-            <motion.div
-              {...stagger(2)}
-              className="bg-white rounded-3xl p-7 shadow-[0_12px_32px_rgba(0,0,0,0.15)] hover:-translate-y-1.5 transition-all duration-300"
-            >
-              <p className="font-display text-4xl font-extrabold text-orange mb-3 leading-none">
-                Made dito.
-              </p>
-              <h3 className="font-display text-lg font-bold text-dark mb-2">
-                For barkadas, by a Pinoy.
-              </h3>
-              <p className="text-sm text-dark/55 leading-relaxed">
-                Peso amounts, Taglish-friendly, built around how friend groups
-                here actually split the bill.
-              </p>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      <section id="how" className="bg-white px-6 md:px-8 py-20 md:py-28">
-        <motion.div {...fadeUp} className="text-center mb-14">
-          <p className="text-orange font-extrabold text-xs uppercase tracking-[0.15em] mb-3">
-            How it works
-          </p>
-          <h2 className="font-display text-3xl md:text-4xl font-extrabold text-dark mb-4">
-            Three steps. That's it.
-          </h2>
-          <p className="text-dark/55 text-base md:text-lg max-w-md mx-auto leading-relaxed">
-            No accounts to manage, no spreadsheets, no math homework.
-          </p>
-        </motion.div>
-
-        <div className="md:hidden max-w-sm mx-auto">
-          <div className="flex gap-2 mb-6">
-            {howSteps.map((step, i) => (
-              <button
-                key={step.num}
-                onClick={() => setActiveStep(i)}
-                className={`flex-1 py-2.5 rounded-2xl text-xs font-bold transition-all duration-200 ${
-                  activeStep === i
-                    ? "gradient-button text-white shadow-[0_4px_14px_rgba(249,115,22,0.3)]"
-                    : "bg-orange-pale text-dark/45"
-                }`}
+              <Link
+                href="/launch"
+                className="landing-button mt-4 bg-orange-border text-white"
               >
-                {step.shortTitle}
-              </button>
-            ))}
-          </div>
+                Try SplitPals free
+              </Link>
+            </motion.div>
 
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeStep}
-              initial={{ opacity: 0, x: 16 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -16 }}
-              transition={{ duration: 0.25, ease: "easeOut" }}
-            >
-              <div className="bg-orange-pale rounded-3xl h-50 p-3 flex items-end justify-center mb-5 overflow-hidden">
-                {howSteps[activeStep].mockup}
+            {/* Positions are percentages of this box, so the group scales as one. */}
+            <div className="relative -mx-5 mt-4 sm:mx-auto sm:max-w-[430px] md:max-w-[1100px]">
+              <div className="pt-[35.4%] md:pt-[18.1%]" />
+              <motion.div
+                className="absolute top-0 left-[29%] w-[42%] md:left-[39.7%] md:w-[20.5%]"
+                initial={{ y: "70%" }}
+                animate={{ y: 0 }}
+                transition={{ duration: 0.9, ease: EASE, delay: 0.5 }}
+              >
+                <Image
+                  src="/landing/corgi-bust.webp"
+                  alt="The SplitPals corgi peeking over a phone"
+                  width={800}
+                  height={818}
+                  sizes="(min-width: 768px) 226px, 180px"
+                  loading="eager"
+                  className="h-auto w-full"
+                />
+              </motion.div>
+              <div className="relative aspect-[390/480] md:aspect-[1100/724]">
+                <motion.div
+                  className="absolute top-[15.8%] left-[-17.7%] w-[55%] md:top-[-2.3%] md:left-0 md:w-[36%]"
+                  initial={{ x: "45%" }}
+                  animate={{ x: 0 }}
+                  transition={{ duration: 0.9, ease: EASE, delay: 0.15 }}
+                >
+                  <Image
+                    src="/landing/hero-receipt.webp"
+                    alt="A shared bill in SplitPals with a total for each friend"
+                    width={800}
+                    height={1470}
+                    sizes="(min-width: 768px) 397px, 236px"
+                    loading="eager"
+                    className="h-auto w-full"
+                  />
+                </motion.div>
+                <motion.div
+                  className="absolute top-[15.8%] left-[62.8%] w-[55%] md:top-[-2.3%] md:left-[64%] md:w-[36%]"
+                  initial={{ x: "-45%" }}
+                  animate={{ x: 0 }}
+                  transition={{ duration: 0.9, ease: EASE, delay: 0.15 }}
+                >
+                  <Image
+                    src="/landing/hero-bills.webp"
+                    alt="All bills in SplitPals, marked settled or unsettled"
+                    width={800}
+                    height={1470}
+                    sizes="(min-width: 768px) 397px, 236px"
+                    loading="eager"
+                    className="h-auto w-full"
+                  />
+                </motion.div>
+                <Image
+                  src="/landing/hero-assign.webp"
+                  alt="Assigning items to friends in SplitPals"
+                  width={700}
+                  height={1448}
+                  sizes="(min-width: 768px) 350px, 256px"
+                  preload
+                  className="absolute top-0 left-[20.3%] h-auto w-[59.5%] md:left-[34.1%] md:w-[31.8%]"
+                />
+                <motion.div
+                  {...reveal(0.3)}
+                  className="absolute top-[36%] left-[13.3%] w-[74.4%] md:top-[36%] md:left-[31%] md:w-[38.2%]"
+                >
+                  <div className="rotate-3 rounded-2xl bg-white p-2 shadow-[0_12px_28px_rgba(26,26,26,0.28)] md:p-3">
+                    <Image
+                      src="/landing/item-row.webp"
+                      alt="Extra kimchi, 60 pesos, with an Assign button"
+                      width={840}
+                      height={126}
+                      sizes="(min-width: 768px) 400px, 300px"
+                      loading="eager"
+                      className="h-auto w-full"
+                    />
+                  </div>
+                </motion.div>
               </div>
-              <h4 className="font-display text-lg font-bold text-dark mb-1.5 text-center">
-                {howSteps[activeStep].title}
-              </h4>
-              <p className="text-sm text-dark/55 leading-relaxed text-center px-4">
-                {howSteps[activeStep].desc}
+            </div>
+          </section>
+
+          <section
+            id="how"
+            tabIndex={-1}
+            aria-label="How it works"
+            className="mx-auto max-w-[1240px] px-5 pt-12 pb-14 outline-none md:pt-28 md:pb-36 lg:pb-42 xl:pt-35 xl:pb-44"
+          >
+            <ol className="flex flex-col gap-14 md:gap-0">
+              {STEPS.map((step, i) => (
+                <Step key={step.image} step={step} index={i} />
+              ))}
+            </ol>
+          </section>
+
+          <section
+            id="corgi"
+            tabIndex={-1}
+            className="mx-auto max-w-[1240px] px-5 pt-6 pb-16 outline-none"
+          >
+            <motion.div {...reveal()} className="text-center">
+              <h2 className="font-display text-5xl leading-none font-extrabold md:text-7xl">
+                Why a <span className="text-orange-border">corgi?</span>
+              </h2>
+              <p className="mx-auto mt-2 max-w-[230px] text-balance font-medium md:max-w-none md:text-xl md:leading-[30px]">
+                Dogs guard what’s yours and stay by your side.
               </p>
             </motion.div>
-          </AnimatePresence>
-        </div>
-
-        <div className="hidden md:block max-w-3xl mx-auto relative">
-          {/* Background spine track */}
-          <div className="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-[2px] bg-orange/15" />
-          {/* Animated spine that draws in on scroll */}
-          <motion.div
-            initial={{ scaleY: 0 }}
-            whileInView={{ scaleY: 1 }}
-            viewport={{ once: true, margin: "-100px" }}
-            transition={{ duration: 1.2, ease: "easeInOut" }}
-            style={{ transformOrigin: "top" }}
-            className="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-[2px] bg-orange"
-          />
-
-          <div className="flex flex-col gap-20">
-            {howSteps.map((step, i) => {
-              const isRight = i % 2 === 0; // steps 1 & 3 → right side, step 2 → left side
-              return (
-                <div
-                  key={step.num}
-                  className="relative grid grid-cols-2 gap-12 items-start"
-                >
-                  {/* Number node sitting on the spine */}
-                  <motion.div
-                    initial={{ scale: 0 }}
-                    whileInView={{ scale: 1 }}
-                    viewport={{ once: true, margin: "-100px" }}
-                    transition={{ duration: 0.4, delay: 0.2, ease: "backOut" }}
-                    className="absolute left-1/2 -translate-x-1/2 -top-1 w-10 h-10 rounded-full gradient-button text-white font-display font-extrabold text-base flex items-center justify-center shadow-[0_4px_14px_rgba(249,115,22,0.35)] z-10"
-                  >
-                    {step.num}
-                  </motion.div>
-
-                  {/* Left column */}
-                  <div
-                    className={
-                      isRight ? "" : "flex flex-col items-end text-right pr-4"
-                    }
-                  >
-                    {!isRight && (
-                      <motion.div
-                        {...stagger(0)}
-                        className="w-full max-w-[280px]"
-                      >
-                        <h4 className="font-display text-xl font-bold text-dark mb-1.5">
-                          {step.title}
-                        </h4>
-                        <p className="text-sm text-dark/55 leading-relaxed mb-5">
-                          {step.desc}
-                        </p>
-                        <div className="bg-orange-pale rounded-3xl h-44 p-3 flex items-end justify-center overflow-hidden">
-                          {step.mockup}
-                        </div>
-                      </motion.div>
-                    )}
-                  </div>
-
-                  {/* Right column */}
-                  <div
-                    className={
-                      isRight ? "flex flex-col items-start text-left pl-4" : ""
-                    }
-                  >
-                    {isRight && (
-                      <motion.div
-                        {...stagger(0)}
-                        className="w-full max-w-[280px]"
-                      >
-                        <h4 className="font-display text-xl font-bold text-dark mb-1.5">
-                          {step.title}
-                        </h4>
-                        <p className="text-sm text-dark/55 leading-relaxed mb-5">
-                          {step.desc}
-                        </p>
-                        <div className="bg-orange-pale rounded-3xl h-44 p-3 flex items-end justify-center overflow-hidden">
-                          {step.mockup}
-                        </div>
-                      </motion.div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      <section
-        id="corgi"
-        className="relative px-6 md:px-8 py-20 md:py-28 overflow-hidden"
-        style={{
-          background: "linear-gradient(155deg, #FFF5EE 0%, #FFF0E5 100%)",
-        }}
-      >
-        <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-12 items-center ">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9, rotate: -3 }}
-            whileInView={{ opacity: 1, scale: 1, rotate: 0 }}
-            viewport={{ once: true, margin: "-80px" }}
-            transition={{ duration: 0.6, ease: "easeOut" }}
-            className="relative bg-white rounded-[40px] p-5 md:p-16 flex items-center justify-center order-2 md:order-1"
-          >
             <motion.div
-              animate={{ y: [0, -10, 0] }}
-              transition={{
-                duration: 3.5,
-                repeat: Infinity,
-                ease: "easeInOut",
-              }}
-              className="relative w-full aspect-square max-w-70"
+              {...reveal(0.15, 80)}
+              className="mx-auto mt-2 -mb-14 w-[250px] md:mt-3 md:-mb-23 md:w-[400px]"
             >
               <Image
-                src="/corgis/waggy-corgi.svg"
-                alt="SplitPals corgi mascot with sparkles"
-                fill
-                priority
+                src="/landing/corgi-standing.webp"
+                alt="The SplitPals corgi standing and wagging its tail"
+                width={800}
+                height={873}
+                sizes="(min-width: 768px) 400px, 250px"
+                className="h-auto w-full"
               />
             </motion.div>
-          </motion.div>
+            <ul className="relative grid gap-6 rounded-3xl bg-white p-6 md:grid-cols-3 md:p-10">
+              {REASONS.map(([title, text], i) => (
+                <motion.li key={title} {...reveal(0.1 + i * 0.12, 20)}>
+                  <h3 className="font-display text-2xl leading-7 font-bold md:text-[30px] md:leading-[34px]">
+                    {title}
+                  </h3>
+                  <p className="mt-1 max-w-[260px] text-balance font-medium md:mt-2">
+                    {text}
+                  </p>
+                </motion.li>
+              ))}
+            </ul>
+          </section>
 
-          <motion.div {...fadeUp} className="order-1 md:order-2">
-            <p className="text-orange font-extrabold text-xs uppercase tracking-[0.15em] mb-3">
-              The face of SplitPals
-            </p>
-            <h2 className="font-display text-3xl md:text-4xl font-extrabold text-dark mb-5 leading-tight">
-              Meet your splitting pal.
-            </h2>
-            <p className="text-dark/55 text-base leading-relaxed mb-4 max-w-md">
-              Every great app needs a good friend. That's the corgi.{" "}
-              <strong className="text-dark">
-                Curious when you're new here, excited when there's a bill to
-                split,
-              </strong>{" "}
-              and always rooting for you to actually get paid back.
-            </p>
-            <p className="text-dark/55 text-base leading-relaxed max-w-md">
-              Because "Split<strong className="text-dark">Pals</strong>" isn't
-              just a name. It's the whole idea. Bills shouldn't come between
-              friends. A good pal helps you sort it out, no drama, no
-              awkwardness.
-            </p>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ───────────────── FINAL CTA ───────────────── */}
-      <section className="px-6 md:px-8 py-20 md:py-28">
-        <motion.div
-          {...fadeUp}
-          className="max-w-4xl mx-auto rounded-[40px] p-12 md:p-20 text-center relative overflow-hidden gradient-button"
-        >
-          <h2 className="font-display text-3xl md:text-4xl font-extrabold text-white mb-3 relative z-10">
-            Stop fronting the bill alone.
-          </h2>
-          <p className="text-white/85 text-base mb-8 relative z-10">
-            Try SplitPals free. No install needed. Just open it and look around.
-          </p>
-          <Link
-            href="/launch"
-            className="relative z-10 inline-flex items-center gap-2 bg-white text-orange-deep font-extrabold text-base px-8 py-4 rounded-2xl shadow-[0_10px_28px_rgba(0,0,0,0.18)] transition-transform hover:-translate-y-0.5 active:scale-95"
+          <section
+            id="questions"
+            tabIndex={-1}
+            className="mx-auto max-w-[1240px] px-5 pb-16 outline-none md:pt-6 md:pb-20"
           >
-            Try SplitPals now
-          </Link>
-        </motion.div>
-      </section>
+            <motion.h2
+              {...reveal()}
+              className="text-center font-display text-4xl leading-10 font-extrabold md:text-5xl md:leading-none"
+            >
+              Before you ask
+            </motion.h2>
+            <dl className="mt-5 grid gap-3 md:mt-8 md:grid-cols-2 md:gap-x-6 md:gap-y-4">
+              {QUESTIONS.map(([question, answer], i) => (
+                <motion.div
+                  key={question}
+                  {...reveal((i % 2) * 0.1, 24)}
+                  className="rounded-2xl bg-white p-4 md:p-6"
+                >
+                  <dt className="font-bold md:font-display md:text-2xl md:leading-7">
+                    {question}
+                  </dt>
+                  <dd className="mt-1 text-pretty font-medium">{answer}</dd>
+                </motion.div>
+              ))}
+            </dl>
+          </section>
 
-      <footer className="max-w-6xl mx-auto px-6 md:px-8 py-10 flex flex-row sm:flex-row items-start  justify-between gap-4 border-t border-dark/6">
-        <div className="flex items-start flex-col ">
-          <div className="w-full max-w-23 aspect-3/1 relative">
-            <Image src={"/onboarding/logo.svg"} fill priority alt="Splitpals" />
-          </div>
-          <span className="text-sm text-dark/45">
-            Made with ❤️ by Kent
-          </span>
-          <div className="flex items-center gap-2 mt-2 text-xs text-dark/40">
-            <Link
-              href="/privacy"
-              className="hover:text-dark/60 transition-colors"
-            >
-              Privacy Policy
-            </Link>
-            <span>·</span>
-            <Link
-              href="/terms"
-              className="hover:text-dark/60 transition-colors"
-            >
-              Terms of Service
-            </Link>
-          </div>
+          <section className="pixels-orange overflow-hidden">
+            <div className="mx-auto flex max-w-[1240px] flex-col items-center px-5 pt-14 text-center md:grid md:grid-cols-[320px_1fr] lg:grid-cols-[520px_1fr] md:items-end md:pt-16 md:text-left">
+              <motion.div {...reveal(0.1)} className="md:order-2 md:self-center md:pb-16 lg:pl-10">
+                <h2 className="font-display text-5xl leading-none font-extrabold lg:text-7xl">
+                  Who’s paying
+                  <span className="block text-white">next time?</span>
+                </h2>
+                <p className="mx-auto mt-4 max-w-[230px] text-balance font-medium md:mx-0 md:mt-6 md:max-w-none md:text-xl md:leading-[30px]">
+                  Whoever it is, everyone else gets a clean receipt.
+                </p>
+                <Link
+                  href="/launch"
+                  className="landing-button mt-4 bg-dark text-white md:mt-6"
+                >
+                  Try SplitPals free
+                </Link>
+              </motion.div>
+              <motion.div
+                {...reveal(0, 120)}
+                className="mt-6 -mb-1 w-[260px] md:mt-0 lg:ml-5 lg:w-[400px]"
+              >
+                <Image
+                  src="/landing/corgi-bust.webp"
+                  alt="The SplitPals corgi smiling"
+                  width={800}
+                  height={818}
+                  sizes="(min-width: 1024px) 400px, 260px"
+                  className="h-auto w-full"
+                />
+              </motion.div>
+            </div>
+          </section>
         </div>
-       
-      </footer>
 
-      
-    </div>
+        <footer className="mx-auto flex max-w-[1240px] flex-col items-center gap-4 px-5 py-8 font-medium md:flex-row md:justify-between">
+          <Image
+            src="/onboarding/logo.svg"
+            alt="SplitPals"
+            width={130}
+            height={31}
+            className="h-auto w-[130px]"
+          />
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-4">
+            <Link href="/privacy" className="transition-colors duration-300 hover:text-orange-border">
+              Privacy policy
+            </Link>
+            <Link href="/terms" className="transition-colors duration-300 hover:text-orange-border">
+              Terms of service
+            </Link>
+            <span className="w-full text-center md:w-auto">Made by Kent</span>
+          </div>
+        </footer>
+      </div>
+    </MotionConfig>
   );
 }

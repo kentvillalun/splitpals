@@ -1,116 +1,188 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { XMarkIcon, Bars3Icon } from "@heroicons/react/24/outline";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, animate, motion, useReducedMotion } from "framer-motion";
 
-export const FloatingNav = ({ scrolled, menuOpen, setMenuOpen }) => {
-  function handleNavClick(id) {
+const EASE = [0.22, 1, 0.36, 1];
+const FOCUS =
+  "rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-dark";
+const LINKS = [
+  { id: "how", label: "How it works" },
+  { id: "corgi", label: "Why a corgi" },
+  { id: "questions", label: "Questions" },
+];
+
+export const FloatingNav = () => {
+  const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const reduceMotion = useReducedMotion();
+  const glide = useRef(null);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    // Hand control back the moment the visitor scrolls by themselves.
+    const stopGlide = () => glide.current?.stop();
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("wheel", stopGlide, { passive: true });
+    window.addEventListener("touchstart", stopGlide, { passive: true });
+    return () => {
+      stopGlide();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("wheel", stopGlide);
+      window.removeEventListener("touchstart", stopGlide);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const desktop = window.matchMedia("(min-width: 768px)");
+    const close = () => setMenuOpen(false);
+    const onKey = (e) => e.key === "Escape" && close();
+    document.documentElement.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    desktop.addEventListener("change", close);
+    return () => {
+      document.documentElement.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+      desktop.removeEventListener("change", close);
+    };
+  }, [menuOpen]);
+
+  function goTo(e, id) {
+    const section = document.getElementById(id);
+    if (!section) return;
+    e.preventDefault();
     setMenuOpen(false);
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    glide.current?.stop();
+
+    const from = window.scrollY;
+    const to = Math.min(
+      from + section.getBoundingClientRect().top - 112,
+      document.documentElement.scrollHeight - window.innerHeight,
+    );
+    section.focus({ preventScroll: true });
+    if (reduceMotion) return window.scrollTo(0, to);
+    glide.current = animate(from, to, {
+      duration: Math.min(1.6, 0.7 + Math.abs(to - from) / 5000),
+      ease: [0.65, 0, 0.35, 1],
+      onUpdate: (y) => window.scrollTo(0, y),
+    });
   }
+
   return (
-    <nav
-      className={`fixed z-50 inset-x-0 md:mx-auto mx-1  transition-all duration-400 ease-in-out top-3 border-transparent
-          ${
-            scrolled
-              ? "top-4 bg-white/75 backdrop-blur-lg lg:max-w-5xl md:max-w-2xl mx-6 md:mx-auto rounded-xl md:rounded-full border border-orange/10 shadow-[0_8px_30px_rgba(249,115,22,0.12)]"
-              : "top-0 max-w-7xl"
-          }
-        `}
-    >
-      <div className="max-w-7xl mx-auto px-4 md:px-8">
-        <div className="flex flex-row justify-between items-center h-14 md:mx-2">
-          <div className="w-full max-w-23 aspect-3/1 relative">
-            <Image src={"/onboarding/logo.svg"} fill priority alt="Splitpals" />
-          </div>
-
-          <div className="flex items-center md:gap-8 gap-4">
-            <button
-              onClick={() => handleNavClick("how")}
-              className="text-sm font-semibold text-dark/55 hover:text-dark transition-colors md:flex hidden"
-            >
-              How it works
-            </button>
-            <button className="text-sm font-semibold text-dark/55 hover:text-dark transition-colors md:flex hidden"  onClick={() => handleNavClick("corgi")}>
-              Meet the corgi
-            </button>
-            <Link
-              href="/launch"
-              className="gradient-button-black text-white text-sm font-bold px-5 py-2 rounded-xl transform hover:-translate-y-0.5 transition-transform hidden md:flex"
-            >
-              Try it free
-            </Link>
-            <button
-              className="flex md:hidden"
-              onClick={() => setMenuOpen((prev) => !prev)}
-            >
-              {" "}
-              <AnimatePresence mode="wait">
-                {menuOpen ? (
-                  <motion.div
-                    key={"xmark"}
-                    initial={{ opacity: 0, rotate: -90 }}
-                    animate={{ opacity: 1, rotate: 0 }}
-                    exit={{ opacity: 0, rotate: 90 }}
-                    transition={{ duration: 0.2 }}
-                  >
-                    <XMarkIcon className="w-7 text-dark" />
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    key={"bars-icon"}
-                    initial={{ opacity: 0, rotate: -90 }}
-                    animate={{ opacity: 1, rotate: 0 }}
-                    exit={{ opacity: 0, rotate: 90 }}
-                    transition={{ duration: 0.2 }}
-                  >
-                    <Bars3Icon className="w-7 text-dark" />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </button>
-          </div>
-        </div>
-      </div>
-
+    <header className="fixed inset-x-0 top-0 z-50">
       <div
-        className={`absolute top-14 md:hidden left-0 z-40 flex flex-col items-center justify-center transition-all duration-300 ease-in-out mt-2 min-w-full
-            ${
-              menuOpen
-                ? "opacity-100 pointer-events-auto scale-100"
-                : "opacity-0 pointer-events-none scale-95"
-            }
-            ${scrolled ? "p-0" : "p-2"}
-          `}
+        aria-hidden="true"
+        className={`nav-blur pointer-events-none absolute inset-x-0 top-0 h-28 transition-opacity duration-500 md:h-32 ${
+          scrolled && !menuOpen ? "opacity-100" : "opacity-0"
+        }`}
+      />
+
+      <AnimatePresence>
+        {menuOpen && (
+          <motion.div
+            id="mobile-menu"
+            className="pixels-hero absolute inset-x-0 top-0 flex h-dvh flex-col items-start gap-6 overflow-y-auto px-5 pt-28 pb-10 md:hidden"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3, ease: EASE }}
+          >
+            {LINKS.map((link, i) => (
+              <motion.a
+                key={link.id}
+                href={`#${link.id}`}
+                onClick={(e) => goTo(e, link.id)}
+                className={`font-display text-4xl font-extrabold text-dark ${FOCUS}`}
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, ease: EASE, delay: 0.06 * (i + 1) }}
+              >
+                {link.label}
+              </motion.a>
+            ))}
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: EASE, delay: 0.24 }}
+            >
+              <Link href="/launch" className="landing-button bg-orange-border text-white">
+                Try SplitPals free
+              </Link>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <nav
+        aria-label="Main"
+        className="relative mx-auto flex h-18 max-w-[1240px] items-center justify-between px-5 md:h-20"
       >
-        <div className="bg-white min-w-full rounded-2xl flex flex-col gap-1 px-5 py-6 text-base border border-orange/10 shadow-[0_10px_30px_rgba(249,115,22,0.15)]">
-          <button
-            className="text-left py-2 text-dark font-semibold transition-colors hover:text-orange"
-            onClick={() => handleNavClick("how")}
-          >
-            How it works
-          </button>
-          <button
-            className="text-left py-2 text-dark font-semibold transition-colors hover:text-orange"
-            onClick={() => handleNavClick("corgi")}
-          >
-            Meet the corgi
-          </button>
-          <Link
-            href="/launch"
-            className="text-white text-sm font-bold text-center px-5 py-3 rounded-2xl mt-2"
-            style={{
-              background: "linear-gradient(to bottom, #2a2a2a, #1a1a1a)",
-              borderBottom: "1.5px solid #0a0a0a",
-            }}
-            onClick={() => setMenuOpen(false)}
-          >
-            Try it free
-          </Link>
+        <a
+          href="#top"
+          onClick={(e) => goTo(e, "top")}
+          aria-label="SplitPals, back to top"
+          className={FOCUS}
+        >
+          <Image
+            src="/onboarding/logo.svg"
+            alt=""
+            width={150}
+            height={36}
+            loading="eager"
+            className="h-auto w-[130px] md:w-[150px]"
+          />
+        </a>
+
+        <div className="hidden items-center gap-8 md:flex">
+          {LINKS.map((link) => (
+            <a
+              key={link.id}
+              href={`#${link.id}`}
+              onClick={(e) => goTo(e, link.id)}
+              className={`font-semibold text-dark transition-colors duration-300 hover:text-orange-border ${FOCUS}`}
+            >
+              {link.label}
+            </a>
+          ))}
         </div>
-      </div>
-    </nav>
+
+        <Link
+          href="/launch"
+          className="landing-button hidden bg-dark text-white md:inline-flex"
+        >
+          Try SplitPals free
+        </Link>
+
+        <button
+          type="button"
+          className={`-mr-2 flex size-11 items-center justify-center text-dark md:hidden ${FOCUS}`}
+          aria-label={menuOpen ? "Close menu" : "Open menu"}
+          aria-expanded={menuOpen}
+          aria-controls="mobile-menu"
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={menuOpen ? "close" : "open"}
+              initial={{ opacity: 0, rotate: -90 }}
+              animate={{ opacity: 1, rotate: 0 }}
+              exit={{ opacity: 0, rotate: 90 }}
+              transition={{ duration: 0.2, ease: EASE }}
+            >
+              {menuOpen ? (
+                <XMarkIcon className="size-8 stroke-2" />
+              ) : (
+                <Bars3Icon className="size-8 stroke-2" />
+              )}
+            </motion.span>
+          </AnimatePresence>
+        </button>
+      </nav>
+    </header>
   );
 };

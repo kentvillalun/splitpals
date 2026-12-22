@@ -154,3 +154,65 @@ body {
 ::view-transition-new(bottom-nav) {
   animation: none;
 }
+
+/* ── Landing page ── */
+@layer components {
+  .landing-button {
+    display: inline-flex;
+    height: 48px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    padding-inline: 24px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      filter 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .landing-button:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.12);
+  }
+  .landing-button:active {
+    transform: scale(0.98);
+  }
+  .landing-button:focus-visible {
+    outline: 2px solid var(--color-dark);
+    outline-offset: 3px;
+  }
+
+  /* One image pixel is one 8px square, so the files stay tiny and sharp. */
+  .pixels-hero {
+    background: #fff5ee url("/landing/pixels-hero.png") top center / 1060px auto
+      no-repeat;
+    image-rendering: pixelated;
+  }
+  .pixels-orange {
+    background: var(--color-orange-deep) url("/landing/pixels-orange.png")
+      center / max(100%, 1440px) auto;
+    image-rendering: pixelated;
+  }
+  /* The pixel look is inherited, so switch it off for real pictures. */
+  :is(.pixels-hero, .pixels-orange) img {
+    image-rendering: auto;
+  }
+  @media (min-width: 768px) {
+    .pixels-hero {
+      background-size: max(100%, 1440px) auto;
+    }
+  }
+
+  /* Menu background after scrolling: blurs the page and fades out below. */
+  .nav-blur {
+    background: linear-gradient(
+      rgb(255 245 238 / 0.97),
+      rgb(255 245 238 / 0.9) 62%,
+      rgb(255 245 238 / 0)
+    );
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    -webkit-mask-image: linear-gradient(#000 62%, transparent);
+    mask-image: linear-gradient(#000 62%, transparent);
+  }
+}
